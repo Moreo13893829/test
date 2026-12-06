@@ -42,7 +42,8 @@ jobs:
       - name: Compiler l'APK
         working-directory: android
         run: |
-          echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> gradle.properties
+          # Le fichier généré ne finit pas par un retour à la ligne : on en ajoute un avant le réglage.
+          printf '\norg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g\n' >> gradle.properties
           ./gradlew assembleRelease --no-daemon --stacktrace -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 
       - name: Préparer le fichier
