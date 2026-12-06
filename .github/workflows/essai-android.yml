@@ -5,9 +5,8 @@ name: Essai sur Android virtuel
 on:
   push:
     branches: [main, mon-carnet]
-    paths:
-      - ci/**
-      - .github/workflows/essai-android.yml
+    paths-ignore:
+      - README.md
   workflow_dispatch:
 
 permissions:

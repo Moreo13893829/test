@@ -1,6 +1,6 @@
 {
   "name": "mon-carnet",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Mon Carnet : prochain cours, salle, devoirs et notes PRONOTE en un coup d'œil (application non officielle).",
   "license": "GPL-3.0-or-later",
   "private": true,

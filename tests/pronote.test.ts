@@ -161,6 +161,7 @@ test('les erreurs de PRONOTE sont rangées dans des familles affichables', () =>
   assert.equal(linkProblemOf(new LinkError('setup')), 'setup');
   for (const p of ['offline', 'credentials', 'bad-pin', 'blocked', 'unavailable', 'denied', 'setup', 'not-student', 'bad-qr', 'bad-url', 'not-pronote', 'unknown'] as const) {
     assert.ok(linkProblemMessage(p).length > 30);
+    assert.ok(linkProblemMessage(p, 'page').length > 30);
   }
 });
 

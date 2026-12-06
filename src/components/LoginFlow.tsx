@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
 import { useCallback, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import { linkProblemMessage, linkProblemOf, type LinkProblem } from '@/data/pronote/errors';
+import { linkProblemMessage, linkProblemOf, type LinkMethod, type LinkProblem } from '@/data/pronote/errors';
 import { finishWithPin, type LoginResult, type PinRequired } from '@/data/pronote/link';
 import { completePronoteLogin } from '@/state/session';
 import { radius } from '@/theme/tokens';
@@ -65,7 +65,7 @@ export function useLoginFlow() {
 }
 
 /** Encadré rouge qui explique ce qui n'a pas marché et quoi faire. */
-export function ProblemBox({ problem }: { problem: LinkProblem | null }) {
+export function ProblemBox({ problem, method }: { problem: LinkProblem | null; method?: LinkMethod }) {
   const p = useTheme();
   if (!problem) return null;
   return (
@@ -76,7 +76,7 @@ export function ProblemBox({ problem }: { problem: LinkProblem | null }) {
     >
       <Feather name="alert-triangle" size={18} color={p.margin} />
       <T v="small" color="ink" style={styles.problemText}>
-        {linkProblemMessage(problem)}
+        {linkProblemMessage(problem, method)}
       </T>
     </View>
   );

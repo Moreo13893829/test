@@ -206,8 +206,8 @@ export default function LoginPageScreen() {
               {host || 'Page de connexion'}
             </T>
           </View>
-          <T v="caption" color="inkFaint" numberOfLines={1}>
-            Vérifie que c’est bien le site de ton ENT ou de PRONOTE.
+          <T v="caption" color="inkFaint" numberOfLines={2}>
+            Vérifie que c’est bien ton ENT ou PRONOTE.
           </T>
         </View>
       </View>
@@ -270,7 +270,7 @@ export default function LoginPageScreen() {
 
           {problem ? (
             <View style={[styles.overlay, { backgroundColor: p.paper }]}>
-              <ProblemBox problem={problem} />
+              <ProblemBox problem={problem} method="page" />
               <Button label="Recommencer" icon="rotate-cw" onPress={restart} />
               <Button label="Revenir" kind="quiet" onPress={() => router.back()} />
             </View>

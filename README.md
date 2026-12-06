@@ -52,6 +52,19 @@ Pour arrêter : dans la fenêtre noire, appuie sur `Ctrl` + `C`.
 | PowerShell affiche une erreur sur « l'exécution de scripts » | Utilise l'invite de commandes (`cmd`) comme indiqué plus haut, pas PowerShell. |
 | Tu n'as pas ton téléphone sous la main | Après `npx expo start`, appuie sur la touche `w` : la démo s'ouvre dans le navigateur du PC. (La connexion à PRONOTE, elle, ne fonctionne que sur téléphone.) |
 
+### Sans PC : un fichier APK construit par GitHub
+
+Le projet contient une recette GitHub Actions (`.github/workflows/apk.yml`). Dès que le code est envoyé sur un
+dépôt GitHub (branche `main` ou `mon-carnet`), GitHub compile l'appli et publie le fichier **`mon-carnet.apk`**
+dans l'onglet **Releases** du dépôt. Compte une vingtaine de minutes.
+
+- L'APK fonctionne sur Android 7.0 ou plus récent (téléphones ARM 32 et 64 bits).
+- Pour l'installer : ouvre le fichier sur le téléphone et accepte « Installer des applis inconnues » pour l'appli
+  qui l'ouvre (navigateur ou Fichiers). Play Protect peut demander une confirmation : c'est normal pour une appli
+  qui ne vient pas du Play Store.
+- Elle est signée avec la clé de test fournie par le modèle Expo. C'est suffisant pour essayer ; pour publier
+  l'appli, il faudra ta propre clé de signature (voir <https://docs.expo.dev/build/introduction/>).
+
 ---
 
 ## 2. Ce que fait l'appli
@@ -194,6 +207,14 @@ tests/                    tests automatiques de la logique
 
 Le mode démo et la vraie connexion fournissent exactement les mêmes objets (`src/data/types.ts`) :
 les écrans ne font pas la différence.
+
+Hors de l'appli elle-même :
+
+```
+.github/workflows/apk.yml             construit l'APK et la publie dans les Releases
+.github/workflows/essai-android.yml   lance l'appli sur un Android virtuel (voir ci-dessous)
+ci/essai_android.py                   le parcours déroulé pendant cet essai
+```
 
 ### Vérifier le code
 

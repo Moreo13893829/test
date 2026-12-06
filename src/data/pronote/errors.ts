@@ -83,12 +83,18 @@ export function linkProblemOf(error: unknown): LinkProblem {
   return 'unknown';
 }
 
+/** La façon dont l'élève était en train de se connecter : avec un QR code, ou sur la page officielle. */
+export type LinkMethod = 'qr' | 'page';
+
 /** Message affiché à l'élève. Chaque message dit ce qui s'est passé et quoi faire. */
-export function linkProblemMessage(problem: LinkProblem): string {
+export function linkProblemMessage(problem: LinkProblem, method: LinkMethod = 'qr'): string {
   switch (problem) {
     case 'offline':
       return 'Pas de connexion à Internet, ou le site PRONOTE ne répond pas. Vérifie le Wi-Fi ou les données mobiles, puis réessaie.';
     case 'credentials':
+      if (method === 'page') {
+        return 'PRONOTE a refusé de relier l’appli à ce compte. Recommence la connexion sur la page officielle. Si le refus se répète, essaie plutôt avec le QR code.';
+      }
       return 'PRONOTE a refusé cette connexion. Le QR code a peut-être expiré (il ne reste valable que quelques minutes) ou le code à 4 chiffres ne correspond pas. Génère un nouveau QR code et réessaie.';
     case 'bad-pin':
       return 'PRONOTE a refusé ce code PIN. Vérifie-le et réessaie.';
