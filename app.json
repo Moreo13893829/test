@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "Mon Carnet",
+    "slug": "mon-carnet",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "moncarnet",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.moncarnet.provisoire"
+    },
+    "android": {
+      "package": "app.moncarnet.provisoire",
+      "adaptiveIcon": {
+        "backgroundColor": "#2443D0",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F7F8FD",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 140,
+          "dark": {
+            "backgroundColor": "#0D1224",
+            "image": "./assets/splash-icon.png"
+          }
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Mon Carnet utilise l'appareil photo uniquement pour scanner le QR code de connexion PRONOTE.",
+          "recordAudioAndroid": false
+        }
+      ]
+    ]
+  }
+}

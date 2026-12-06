@@ -1,0 +1,66 @@
+# Construit l'APK Android de Mon Carnet et la publie dans les « Releases » du dépôt.
+# Se lance à chaque envoi de code sur la branche, ou à la main (onglet Actions).
+name: APK Android
+
+on:
+  push:
+    branches: [main, mon-carnet]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Créer le projet Android
+        run: npx expo prebuild --platform android --no-install
+        env:
+          EXPO_NO_TELEMETRY: 1
+
+      - name: Compiler l'APK
+        working-directory: android
+        run: |
+          echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> gradle.properties
+          ./gradlew assembleRelease --no-daemon --stacktrace -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Préparer le fichier
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk mon-carnet.apk
+          ls -la mon-carnet.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mon-carnet-apk
+          path: mon-carnet.apk
+
+      - name: Publier dans les Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "apk-${{ github.run_number }}" mon-carnet.apk \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "Mon Carnet (APK de test n° ${{ github.run_number }})" \
+            --notes "APK de test compilée automatiquement. Android 7.0 ou plus récent. Signée avec une clé de test : pour une publication, il faudra une vraie clé de signature."
