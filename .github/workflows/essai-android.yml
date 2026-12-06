@@ -24,29 +24,52 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # L'APK d'essai est gardée d'une fois sur l'autre tant que le code de l'appli ne change pas.
+      - name: Reprendre l'APK d'essai déjà compilée
+        id: apk
+        uses: actions/cache/restore@v4
+        with:
+          path: essai-apk
+          key: essai-apk-x86_64-${{ hashFiles('src/**', 'assets/**', 'app.json', 'index.js', 'package-lock.json', 'tsconfig.json') }}
+
       - uses: actions/setup-node@v4
+        if: steps.apk.outputs.cache-hit != 'true'
         with:
           node-version: 22
           cache: npm
 
       - uses: actions/setup-java@v4
+        if: steps.apk.outputs.cache-hit != 'true'
         with:
           distribution: temurin
           java-version: 17
 
       - name: Installer les dépendances
+        if: steps.apk.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Créer le projet Android
+        if: steps.apk.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform android --no-install
         env:
           EXPO_NO_TELEMETRY: 1
 
       - name: Compiler l'APK pour l'Android virtuel (x86_64)
-        working-directory: android
+        if: steps.apk.outputs.cache-hit != 'true'
         run: |
+          cd android
           printf '\norg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g\n' >> gradle.properties
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+          cd ..
+          mkdir -p essai-apk
+          cp android/app/build/outputs/apk/release/app-release.apk essai-apk/app-release.apk
+
+      - name: Garder l'APK d'essai pour la prochaine fois
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: essai-apk
+          key: ${{ steps.apk.outputs.cache-primary-key }}
 
       - name: Autoriser l'accélération matérielle
         run: |
@@ -59,11 +82,13 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
-          profile: pixel_6
+          target: default
+          profile: pixel_2
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 ci/essai_android.py android/app/build/outputs/apk/release/app-release.apk essai
+          script: python3 ci/essai_android.py essai-apk/app-release.apk essai
 
       - name: Ranger les captures dans un brouillon de Release
         if: always()
