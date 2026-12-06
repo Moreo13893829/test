@@ -79,6 +79,9 @@ jobs:
 
       - name: Lancer l'appli sur l'Android virtuel
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Adresse publique d'un PRONOTE à faire reconnaître par l'appli (aucun identifiant n'est saisi).
+          ESSAI_PORTAIL: https://demo.index-education.net/pronote/
         with:
           api-level: 34
           arch: x86_64

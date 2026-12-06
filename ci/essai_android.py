@@ -2,10 +2,16 @@
 
 Usage : python3 ci/essai_android.py <fichier.apk> <dossier de sortie>
 
-Le script installe l'APK, lance l'appli, entre dans la démo, ouvre les quatre onglets,
-coche un devoir, ferme puis relance l'appli et vérifie que la coche est toujours là.
+Le script installe l'APK, lance l'appli et déroule la démo comme le ferait un élève :
+les quatre onglets, un devoir coché, la fermeture puis la relance de l'appli, la consigne
+complète, la déconnexion, les écrans de connexion et le mode sombre.
 Il enregistre une capture d'écran à chaque étape, le journal Android et un compte rendu.
+
+Option : la variable d'environnement ESSAI_PORTAIL peut contenir l'adresse publique d'un
+PRONOTE. Le script vérifie alors que l'appli reconnaît ce portail et ouvre sa page de
+connexion officielle. Il ne saisit jamais d'identifiant.
 """
+import os
 import pathlib
 import re
 import subprocess
@@ -16,6 +22,7 @@ APK = sys.argv[1]
 OUT = pathlib.Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
 PACKAGE = 'app.moncarnet.provisoire'
+PORTAL = os.environ.get('ESSAI_PORTAIL', '').strip()
 report = []
 
 
@@ -24,8 +31,10 @@ def adb(*args, timeout=180, binary=False):
     return result.stdout if binary else (result.stdout + result.stderr).decode('utf-8', 'replace')
 
 
-def step(name, ok, detail=''):
-    line = ('OK     ' if ok else 'ECHEC  ') + name + (' : ' + detail if detail else '')
+def step(name, ok, detail='', blocking=True):
+    """Note le résultat d'une vérification. Une vérification « non bloquante » ne fait pas échouer l'essai."""
+    prefix = 'OK     ' if ok else ('ECHEC  ' if blocking else 'INFO   ')
+    line = prefix + name + (' : ' + detail if detail else '')
     report.append(line)
     print(line, flush=True)
     return ok
@@ -109,6 +118,34 @@ def tap(node):
     time.sleep(2)
 
 
+def tap_first(name, capture=None, timeout=30, **what):
+    """Touche le premier élément trouvé. Renvoie False (et le note) s'il est introuvable."""
+    found = wait_for(timeout, **what)
+    if not step(name, bool(found)):
+        if capture:
+            shot(capture + '-echec')
+            save_screen(capture + '-echec')
+        return False
+    tap(found[0])
+    return True
+
+
+def swipe_up():
+    adb('shell', 'input', 'swipe', '540', '1400', '540', '500', '300')
+    time.sleep(1.5)
+
+
+def back():
+    adb('shell', 'input', 'keyevent', '4')
+    time.sleep(2)
+
+
+def hide_keyboard():
+    """Ferme le clavier s'il est ouvert (la touche Retour ne sert alors qu'à ça)."""
+    if 'mInputShown=true' in adb('shell', 'dumpsys', 'input_method'):
+        back()
+
+
 TAB_LABELS = {'index': 'Aujourd’hui', 'emploi-du-temps': 'Emploi du', 'devoirs': 'Devoirs', 'notes': 'Notes'}
 
 
@@ -145,6 +182,35 @@ def launch():
     return adb('shell', 'am', 'start', '-W', '-n', f'{PACKAGE}/.MainActivity')
 
 
+def enter_demo(capture):
+    if not tap_first('accueil : bouton « Essayer la démo »', capture, 60, rid='demo-button', text='Essayer la démo'):
+        return False
+    ok = bool(wait_for(90, rid='next-lesson', text='Mode démo'))
+    time.sleep(3)
+    shot(capture)
+    return step('démo : onglet Aujourd’hui affiché', ok)
+
+
+def leave_demo(capture):
+    """Compte → « Quitter la démo » → confirmation. Doit ramener à l'écran d'accueil."""
+    if not tap_first('bouton du compte en haut de l’écran', capture, 20, rid='account-button'):
+        return False
+    wait_for(20, rid='account-back', text='Réglages de la démo')
+    shot(capture + '-compte')
+    for _ in range(4):
+        if find(rid='sign-out'):
+            break
+        swipe_up()
+    if not tap_first('compte : bouton pour quitter la démo', capture, 10, rid='sign-out'):
+        return False
+    confirm = wait_for(20, rid='sign-out-confirm')
+    shot(capture + '-confirmation')
+    if not step('quitter : la feuille de confirmation s’affiche', bool(confirm)):
+        return False
+    tap(confirm[0])
+    return step('quitter : retour à l’écran d’accueil', bool(wait_for(60, rid='demo-button', text='Essayer la démo')))
+
+
 def main():
     # Laisse l'Android virtuel finir de démarrer, et évite les fenêtres d'erreur du système.
     adb('wait-for-device')
@@ -153,6 +219,7 @@ def main():
             break
         time.sleep(2)
     adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+    adb('shell', 'cmd', 'uimode', 'night', 'no')
     time.sleep(20)
 
     install = adb('install', '-r', APK, timeout=300)
@@ -160,48 +227,115 @@ def main():
         return
     adb('logcat', '-c')
 
+    # --- Démarrage et démo ---------------------------------------------------------------
     start = launch()
     step('démarrage de l’appli', 'Error' not in start, ' '.join(start.split())[:160])
     welcome = wait_for(120, rid='demo-button', text='Essayer la démo')
     shot('01-accueil')
-    save_screen('01-accueil')
     if not step('écran d’accueil : bouton « Essayer la démo » visible', bool(welcome)):
+        save_screen('01-accueil-echec')
         return
-
-    tap(welcome[0])
-    today = wait_for(90, rid='next-lesson', text='Mode démo')
-    time.sleep(3)
-    shot('02-aujourdhui')
-    save_screen('02-aujourdhui')
-    if not step('démo : onglet Aujourd’hui affiché', bool(today)):
+    if not enter_demo('02-aujourdhui'):
         return
     step('démo : le prochain cours est affiché', bool(find(rid='next-lesson')))
     step('démo : bandeau « Mode démo » visible', bool(find(rid='demo-banner', text='Mode démo')))
 
-    open_tab('emploi-du-temps', 'week-label', 'Semaine', '03-emploi-du-temps')
+    # --- Emploi du temps : autre jour, vue semaine, retour à aujourd'hui -------------------
+    if open_tab('emploi-du-temps', 'week-label', 'Semaine', '03-emploi-du-temps'):
+        days = sorted(find(prefix='day-2'), key=lambda node: node['center'][0])
+        if step('emploi du temps : les sept jours de la semaine sont proposés', len(days) == 7, f'{len(days)} trouvés'):
+            tap(days[1])
+            shot('04-emploi-du-temps-mardi')
+            step('emploi du temps : un autre jour affiche ses cours', bool(find(prefix='lesson-')))
+        if tap_first('emploi du temps : bouton « Semaine »', None, 10, rid='segment-semaine'):
+            step('emploi du temps : vue semaine affichée', bool(wait_for(20, rid='week-view')))
+            shot('05-emploi-du-temps-semaine')
+        if tap_first('emploi du temps : bouton « Aujourd’hui »', None, 10, rid='go-today'):
+            shot('06-emploi-du-temps-retour')
 
+    # --- Devoirs : cocher, ouvrir la consigne, trier par matière ---------------------------
     ticked = None
-    if open_tab('devoirs', 'homework-summary', 'Par matière', '04-devoirs'):
-        save_screen('04-devoirs')
+    if open_tab('devoirs', 'homework-summary', 'Par matière', '07-devoirs'):
         boxes = find(prefix='homework-check-', text='marquer comme fait')
         if step('devoirs : cases à cocher présentes', bool(boxes), f'{len(boxes)} à l’écran'):
             ticked = boxes[0]
             tap(ticked)
             step('devoirs : la case se coche', is_done(same_box(ticked)))
-            shot('05-devoir-coche')
+            shot('08-devoir-coche')
+        if tap_first('devoirs : toucher un devoir ouvre sa consigne', None, 10, prefix='homework-open-'):
+            step('devoirs : consigne complète affichée', bool(wait_for(20, rid='homework-sheet-text')))
+            shot('09-consigne')
+            tap_first('consigne : bouton pour fermer', None, 10, rid='sheet-close')
+        if tap_first('devoirs : bouton « Par matière »', None, 10, rid='segment-matiere'):
+            step('devoirs : classement par matière affiché', bool(wait_for(20, prefix='group-')))
+            shot('10-devoirs-par-matiere')
+            tap_first('devoirs : bouton « Par date »', None, 10, rid='segment-date')
 
-    open_tab('notes', 'period-button', 'Trimestre', '06-notes')
+    # --- Notes ---------------------------------------------------------------------------
+    open_tab('notes', 'period-button', 'Trimestre', '11-notes')
 
-    # Fermeture complète puis relance : la démo et la coche doivent être retrouvées.
+    # --- Fermeture complète puis relance : la démo et la coche doivent être retrouvées -----
     adb('shell', 'am', 'force-stop', PACKAGE)
     time.sleep(2)
     launch()
     again = wait_for(120, rid='next-lesson', text='Mode démo')
     time.sleep(3)
-    shot('07-apres-relance')
+    shot('12-apres-relance')
     if step('après fermeture et relance : la démo se rouvre directement', bool(again)) and ticked:
-        if open_tab('devoirs', 'homework-summary', 'Par matière', '08-devoirs-apres-relance'):
+        if open_tab('devoirs', 'homework-summary', 'Par matière', '13-devoirs-apres-relance'):
             step('après fermeture et relance : la coche est toujours là', is_done(same_box(ticked)))
+
+    # --- Quitter la démo : retour à l'accueil, coches effacées -----------------------------
+    if leave_demo('14-quitter'):
+        if enter_demo('15-demo-de-nouveau') and ticked and open_tab('devoirs', 'homework-summary', 'Par matière', '16-devoirs-apres-sortie'):
+            box = same_box(ticked)
+            step('après avoir quitté la démo : la coche a été effacée', bool(box) and not is_done(box))
+        leave_demo('17-quitter')
+
+    # --- Écrans de connexion (sans aucun identifiant) -------------------------------------
+    if tap_first('accueil : bouton « Se connecter à PRONOTE »', '18-connexion', 30, rid='connect-button'):
+        step('connexion : les deux méthodes sont proposées', bool(wait_for(20, rid='method-url')) and bool(find(rid='method-qr')))
+        shot('18-connexion')
+        if tap_first('connexion : méthode « adresse de l’établissement »', None, 10, rid='method-url'):
+            field = wait_for(20, rid='portal-input')
+            shot('19-adresse')
+            if PORTAL and step('adresse : champ de saisie présent', bool(field)):
+                tap(field[0])
+                adb('shell', 'input', 'text', PORTAL)
+                time.sleep(1)
+                adb('shell', 'input', 'keyevent', '66')
+                found = wait_for(60, rid='portal-found')
+                shot('20-portail')
+                save_screen('20-portail')
+                problem = find(rid='login-problem')
+                if step('portail public reconnu par l’appli', bool(found), 'message : ' + (problem[0].get('text', '')[:140] if problem else 'aucun'), blocking=False):
+                    hide_keyboard()
+                    for _ in range(3):
+                        if find(rid='portal-open'):
+                            break
+                        swipe_up()
+                    if tap_first('portail : bouton « Ouvrir la page de connexion »', None, 10, rid='portal-open'):
+                        opened = wait_for(40, rid='page-host')
+                        time.sleep(20)
+                        shot('21-page-de-connexion')
+                        save_screen('21-page-de-connexion')
+                        step('page de connexion officielle ouverte dans l’appli', bool(opened), (opened[0].get('text', '') if opened else '')[:80], blocking=False)
+                        fields = [n for n in nodes(dump()) if n.get('class') == 'android.widget.EditText']
+                        step('page officielle : formulaire de connexion affiché', bool(fields), f'{len(fields)} champ(s)', blocking=False)
+                        tap_first('page de connexion : bouton pour fermer', None, 10, rid='page-close')
+
+    # --- Mode sombre -----------------------------------------------------------------------
+    adb('shell', 'am', 'force-stop', PACKAGE)
+    adb('shell', 'cmd', 'uimode', 'night', 'yes')
+    time.sleep(3)
+    launch()
+    if step('mode sombre : écran d’accueil affiché', bool(wait_for(120, rid='demo-button', text='Essayer la démo'))):
+        shot('22-sombre-accueil')
+        if enter_demo('23-sombre-aujourdhui'):
+            open_tab('emploi-du-temps', 'week-label', 'Semaine', '24-sombre-emploi-du-temps')
+            open_tab('devoirs', 'homework-summary', 'Par matière', '25-sombre-devoirs')
+            open_tab('notes', 'period-button', 'Trimestre', '26-sombre-notes')
+    adb('shell', 'cmd', 'uimode', 'night', 'no')
 
 
 try:

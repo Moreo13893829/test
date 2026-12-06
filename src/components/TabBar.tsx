@@ -60,7 +60,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
                 color={color}
                 numberOfLines={2}
                 maxFontSizeMultiplier={1.15}
-                style={[styles.label, focused && styles.labelFocused]}
+                style={styles.label}
               >
                 {label}
               </T>
@@ -77,6 +77,7 @@ const styles = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', gap: 3, minHeight: 58, justifyContent: 'flex-start', paddingHorizontal: 2 },
   labelWrap: { borderBottomWidth: 2, paddingBottom: 1, maxWidth: '100%' },
   // « Emploi du temps » passe sur deux lignes quand l'écran est étroit, plutôt que d'être coupé.
-  label: { textAlign: 'center', fontSize: 12.5, lineHeight: 16 },
-  labelFocused: { fontFamily: fonts.bold },
+  // La graisse est la même pour l'onglet actif et les autres : sinon le libellé actif, plus large,
+  // passe à la ligne et la barre change de hauteur d'un onglet à l'autre.
+  label: { textAlign: 'center', fontSize: 12.5, lineHeight: 16, fontFamily: fonts.semibold },
 });

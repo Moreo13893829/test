@@ -1,4 +1,4 @@
-import { Text, type TextProps } from 'react-native';
+import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
 import type { Palette } from '@/theme/tokens';
 import { type } from '@/theme/typography';
 import { useTheme } from '@/theme/useTheme';
@@ -22,5 +22,22 @@ interface Props extends TextProps {
 export function T({ v = 'body', color = 'ink', style, ...rest }: Props) {
   const palette = useTheme();
   const resolved = (palette as unknown as Record<string, string>)[color] ?? color;
-  return <Text maxFontSizeMultiplier={1.4} {...rest} style={[type[v], { color: resolved }, style]} />;
+  return (
+    <Text
+      key={Platform.OS === 'android' ? paintKey(resolved, style) : undefined}
+      maxFontSizeMultiplier={1.4}
+      {...rest}
+      style={[type[v], { color: resolved }, style]}
+    />
+  );
+}
+
+/**
+ * Sur Android, un texte déjà affiché n'est pas toujours redessiné quand seule sa couleur ou son
+ * soulignement change (vu sur un devoir coché : le texte restait non barré). Une clé qui change
+ * avec ces deux réglages fait afficher le texte de nouveau, avec le bon style.
+ */
+function paintKey(color: string, style: TextProps['style']): string {
+  const flat = StyleSheet.flatten(style);
+  return `${String(flat?.color ?? color)}|${flat?.textDecorationLine ?? 'none'}`;
 }
