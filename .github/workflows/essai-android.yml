@@ -1,0 +1,81 @@
+# Lance l'appli sur un Android virtuel et vérifie le parcours de la démo.
+# Les captures d'écran sont rangées dans une « Release » en brouillon (visible du propriétaire seulement).
+name: Essai sur Android virtuel
+
+on:
+  push:
+    branches: [main, mon-carnet]
+    paths:
+      - ci/**
+      - .github/workflows/essai-android.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: essai-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Créer le projet Android
+        run: npx expo prebuild --platform android --no-install
+        env:
+          EXPO_NO_TELEMETRY: 1
+
+      - name: Compiler l'APK pour l'Android virtuel (x86_64)
+        working-directory: android
+        run: |
+          printf '\norg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g\n' >> gradle.properties
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+
+      - name: Autoriser l'accélération matérielle
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Lancer l'appli sur l'Android virtuel
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 ci/essai_android.py android/app/build/outputs/apk/release/app-release.apk essai
+
+      - name: Ranger les captures dans un brouillon de Release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la essai || exit 0
+          cat essai/compte-rendu.txt || true
+          gh release delete essai-android --repo "${{ github.repository }}" --yes || true
+          gh release create essai-android essai/* \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --draft \
+            --title "Essai sur Android virtuel (brouillon)" \
+            --notes "Captures d'écran et journal du dernier essai automatique. Brouillon : visible du propriétaire du dépôt seulement."
