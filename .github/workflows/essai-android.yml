@@ -82,6 +82,8 @@ jobs:
         env:
           # Adresse publique d'un PRONOTE à faire reconnaître par l'appli (aucun identifiant n'est saisi).
           ESSAI_PORTAIL: https://demo.index-education.net/pronote/
+          # Le site de démonstration remplit lui-même sa page de connexion : le script n'a qu'à la valider.
+          ESSAI_COMPTE_PUBLIC: 1
         with:
           api-level: 34
           arch: x86_64

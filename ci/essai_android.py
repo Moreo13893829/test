@@ -7,9 +7,14 @@ les quatre onglets, un devoir coché, la fermeture puis la relance de l'appli, l
 complète, la déconnexion, les écrans de connexion et le mode sombre.
 Il enregistre une capture d'écran à chaque étape, le journal Android et un compte rendu.
 
-Option : la variable d'environnement ESSAI_PORTAIL peut contenir l'adresse publique d'un
-PRONOTE. Le script vérifie alors que l'appli reconnaît ce portail et ouvre sa page de
-connexion officielle. Il ne saisit jamais d'identifiant.
+Options (variables d'environnement) :
+- ESSAI_PORTAIL : adresse publique d'un PRONOTE. Le script vérifie alors que l'appli reconnaît
+  ce portail et ouvre sa page de connexion officielle.
+- ESSAI_COMPTE_PUBLIC=1 : à n'utiliser qu'avec le PRONOTE de démonstration public d'Index
+  Éducation, dont la page de connexion est déjà remplie avec son compte de démonstration.
+  Le script touche alors le bouton « Valider » de cette page et note ce que fait l'appli.
+
+Dans tous les cas, le script ne saisit jamais d'identifiant ni de mot de passe.
 """
 import os
 import pathlib
@@ -23,6 +28,7 @@ OUT = pathlib.Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
 PACKAGE = 'app.moncarnet.provisoire'
 PORTAL = os.environ.get('ESSAI_PORTAIL', '').strip()
+PUBLIC_ACCOUNT = os.environ.get('ESSAI_COMPTE_PUBLIC', '') == '1'
 report = []
 
 
@@ -211,6 +217,60 @@ def leave_demo(capture):
     return step('quitter : retour à l’écran d’accueil', bool(wait_for(60, rid='demo-button', text='Essayer la démo')))
 
 
+def try_public_account():
+    """Valide la page de démonstration (déjà remplie par le site) et note ce que fait l'appli.
+
+    Renvoie True si l'appli a quitté la page de connexion (connectée, puis déconnectée par le script).
+    """
+    buttons = [n for n in nodes(dump()) if n.get('text') == 'Valider']
+    if not step('page de démonstration : bouton « Valider » présent', bool(buttons), blocking=False):
+        return False
+    tap(buttons[0])
+    outcome = ''
+    end = time.time() + 120
+    while time.time() < end and not outcome:
+        if find(rid='tab-index'):
+            outcome = 'connecté'
+        elif find(rid='login-problem'):
+            outcome = 'refus'
+        elif find(rid='pin-input'):
+            outcome = 'code PIN demandé'
+        else:
+            time.sleep(3)
+    time.sleep(4)
+    shot('21b-apres-validation')
+    save_screen('21b-apres-validation')
+    step('compte de démonstration public : résultat de la connexion', outcome == 'connecté', outcome or 'rien après 2 minutes', blocking=False)
+    if outcome != 'connecté':
+        return False
+
+    # Connecté : les quatre onglets avec les données du PRONOTE de démonstration.
+    time.sleep(6)
+    shot('21c-pronote-aujourdhui')
+    save_screen('21c-pronote-aujourdhui')
+    for tab, name in (('emploi-du-temps', '21d-pronote-emploi-du-temps'), ('devoirs', '21e-pronote-devoirs'), ('notes', '21f-pronote-notes')):
+        tabs = find(rid=f'tab-{tab}')
+        if tabs:
+            tap(tabs[0])
+            time.sleep(8)
+            shot(name)
+            save_screen(name)
+
+    # Fermeture puis relance : la session doit reprendre avec le jeton gardé sur le téléphone.
+    adb('shell', 'am', 'force-stop', PACKAGE)
+    time.sleep(2)
+    launch()
+    resumed = wait_for(90, rid='tab-index')
+    time.sleep(10)
+    shot('21g-pronote-apres-relance')
+    save_screen('21g-pronote-apres-relance')
+    step('compte de démonstration public : session reprise après relance', bool(resumed) and not find(rid='expired-banner'),
+         'bandeau « session expirée »' if find(rid='expired-banner') else '', blocking=False)
+
+    # Déconnexion : retour à l'accueil (le jeton et les données sont effacés du téléphone).
+    return leave_demo('21h-deconnexion')
+
+
 def main():
     # Laisse l'Android virtuel finir de démarrer, et évite les fenêtres d'erreur du système.
     adb('wait-for-device')
@@ -322,7 +382,8 @@ def main():
                         step('page de connexion officielle ouverte dans l’appli', bool(opened), (opened[0].get('text', '') if opened else '')[:80], blocking=False)
                         fields = [n for n in nodes(dump()) if n.get('class') == 'android.widget.EditText']
                         step('page officielle : formulaire de connexion affiché', bool(fields), f'{len(fields)} champ(s)', blocking=False)
-                        tap_first('page de connexion : bouton pour fermer', None, 10, rid='page-close')
+                        if not (PUBLIC_ACCOUNT and try_public_account()):
+                            tap_first('page de connexion : bouton pour fermer', None, 10, rid='page-close')
 
     # --- Mode sombre -----------------------------------------------------------------------
     adb('shell', 'am', 'force-stop', PACKAGE)
