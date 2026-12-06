@@ -5,6 +5,11 @@ name: APK Android
 on:
   push:
     branches: [main, mon-carnet]
+    # Pas de nouvelle APK quand seuls l'essai automatique ou la notice changent.
+    paths-ignore:
+      - ci/**
+      - .github/workflows/essai-android.yml
+      - README.md
   workflow_dispatch:
 
 permissions:
