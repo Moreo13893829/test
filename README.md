@@ -137,10 +137,11 @@ Si ton compte est protégé par un **code PIN** PRONOTE, l'appli te le demande u
 
 ### Peut-on essayer la vraie connexion sans son compte ?
 
-Pas avec le PRONOTE de démonstration public d'Index Éducation (`https://demo.index-education.net/pronote/`).
-D'après la documentation de Pawnote, ce serveur ne conserve pas les jetons de connexion ; or Mon Carnet se
-connecte toujours avec un jeton (celui du QR code ou celui remis par la page officielle). La vraie connexion
-se teste donc avec un vrai compte élève. Pour découvrir l'appli sans compte, utilise « Essayer la démo ».
+En partie seulement. Avec le PRONOTE de démonstration public d'Index Éducation
+(`https://demo.index-education.net/pronote/`), l'appli reconnaît le serveur, ouvre sa page de connexion officielle
+et reçoit un jeton. Mais ce serveur ne conserve pas les jetons (c'est écrit dans la documentation de Pawnote, et
+l'essai le confirme) : il refuse ensuite de relier l'appli. La connexion complète se teste donc avec un vrai compte
+élève. Pour découvrir l'appli sans compte, utilise « Essayer la démo ».
 
 ---
 
@@ -223,20 +224,29 @@ npm test            lance les tests automatiques
 npm run typecheck   vérifie les types TypeScript
 ```
 
+Sur GitHub, une deuxième recette (« Essai sur Android virtuel ») se lance à chaque envoi de code : elle installe
+l'appli sur un Android virtuel et déroule la démo comme le ferait un élève (les quatre onglets, un devoir coché,
+la fermeture puis la relance de l'appli, la déconnexion, les écrans de connexion, le mode sombre). Les captures
+d'écran sont rangées dans un brouillon de Release, visible seulement du propriétaire du dépôt.
+
 ---
 
 ## 6. Limites connues de cette première version
 
-- Cette version a été vérifiée en mode démo (tests automatiques de la logique et parcours complet dans un
-  navigateur). La **connexion réelle à PRONOTE** et l'utilisation sur un vrai téléphone restent à essayer :
-  le code de connexion suit le parcours utilisé par Papillon, mais il n'a pas encore tourné avec un vrai compte.
+- Ce qui a été vérifié : la logique (tests automatiques) et le parcours complet de la démo, dans un navigateur
+  et **sur un Android virtuel** (installation de l'APK, démarrage, les quatre onglets, devoir coché retrouvé après
+  fermeture de l'appli, déconnexion qui efface tout, mode sombre).
+- Côté connexion, sur ce même Android virtuel : l'appli reconnaît un vrai serveur PRONOTE (le site de
+  démonstration public), ouvre sa page de connexion officielle et reçoit le jeton que PRONOTE lui remet.
+  **Reste à confirmer avec un vrai compte** : l'ouverture de la session avec ce jeton (le site de démonstration
+  refuse les jetons), le QR code et le passage par un ENT.
 - La coche « Fait » reste sur le téléphone : elle n'est pas envoyée à PRONOTE.
 - Pas de notifications, pas de messagerie, pas d'absences ni de menus de cantine.
 - Les pièces jointes des devoirs s'ouvrent dans le navigateur, et seulement quand l'appli est en ligne.
 - Si la connexion se coupe exactement pendant une reconnexion, PRONOTE peut refuser le jeton suivant :
   l'appli le signale et il suffit de se reconnecter.
-- Pour installer l'appli « pour de bon » (sans Expo Go), il faudra en faire une version compilée
-  avec EAS Build : <https://docs.expo.dev/build/introduction/>.
+- L'APK construite par GitHub est signée avec une clé de test. Pour publier l'appli (sur le Play Store par
+  exemple), il faudra ta propre clé de signature : <https://docs.expo.dev/build/introduction/>.
 
 ## Licence
 
